@@ -209,6 +209,7 @@
     'Band 1 to 6, from your practice tests. Take the full practice test to add Writing and Speaking estimates.': '1~6 밴드, 연습 시험 기준. 전체 모의고사를 보면 쓰기와 말하기 추정치도 나옵니다.',
     "Time's up. Your response has been submitted.": '시간이 끝나 답안이 제출되었습니다.',
     'The audio stopped. Your phone may have paused it.': '오디오가 멈췄습니다. 휴대폰이 일시 정지했을 수 있습니다.', '▶ Continue': '▶ 계속 듣기', 'Show the questions': '문제 보기',
+    'Check for updates': '업데이트 확인',
     // Saved words
     'My words': '내 단어장', '📋 See all': '📋 전체 보기', 'No saved words yet.': '아직 저장한 단어가 없습니다.',
     'Tap any word in a reading passage or a transcript to save it here. Saved words join your spaced review.': '읽기 지문이나 대본에서 단어를 누르면 여기에 저장됩니다. 저장한 단어는 간격 반복 복습에 추가됩니다.',

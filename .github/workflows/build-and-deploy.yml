@@ -96,6 +96,8 @@ jobs:
           # A new cache name on every deploy tells phones to download the update.
           sed -i "s/toefl-shell-v[0-9]*/toefl-shell-${GITHUB_SHA::8}/" _site/sw.js
           grep -q "toefl-shell-${GITHUB_SHA::8}" _site/sw.js
+          sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '${GITHUB_SHA::7} ($(date -u +%Y-%m-%d))';/" _site/app.js
+          grep -q "APP_VERSION = '${GITHUB_SHA::7}" _site/app.js
           du -sh _site
 
       - uses: actions/configure-pages@v6

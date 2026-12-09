@@ -1,4 +1,7 @@
 
+// Filled in by the GitHub build with the commit and date (shown in Settings).
+const APP_VERSION = 'dev';
+
 // ---------- Utilities ----------
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -870,6 +873,7 @@ $('#settingsBtn').addEventListener('click', () => go(renderSettings));
 
 function renderTab(tabId) {
   MOCK = null;
+  if (window.UPDATE_READY && !TEST) { window.UPDATE_READY = false; location.reload(); return; }
   currentTab = TABS.some(t => t.id === tabId) ? tabId : 'home';
   screen = 'tab'; keepAwake(false);
   paintTabbar();
@@ -1081,7 +1085,19 @@ function renderSettings() {
       </div>
       <div class="row"><button class="btn ghost small" id="welcomeBtn">Show the welcome guide</button><button class="btn ghost small" id="resetBtn">Clear my progress</button></div>
       <p class="hint" style="margin:0;">Speech-to-text in the speaking tasks needs an internet connection and works best in Chrome. Your progress is saved on this device.</p>
+      <div class="row" style="align-items:center;"><span class="hint notranslate" style="margin:0;">Version ${esc(APP_VERSION)}</span><button class="btn ghost small" id="updBtn">Check for updates</button><span class="hint" id="updOut" style="margin:0;"></span></div>
     </div>`;
+  $('#updBtn').addEventListener('click', async () => {
+    const out = $('#updOut'); out.textContent = SETTINGS.lang === 'ko' ? '확인 중…' : 'Checking…';
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) await reg.update();
+      const r = await fetch('app.js?check=' + Date.now(), { cache: 'no-store' });
+      const live = ((await r.text()).match(/const APP_VERSION = '([^']*)'/) || [])[1];
+      if (live && live !== APP_VERSION) { out.textContent = SETTINGS.lang === 'ko' ? '새 버전을 적용합니다…' : 'Updating…'; if (reg && reg.waiting) reg.waiting.postMessage('skip'); setTimeout(() => location.reload(), 1500); }
+      else out.textContent = SETTINGS.lang === 'ko' ? '최신 버전입니다.' : 'You have the latest version.';
+    } catch (e) { out.textContent = SETTINGS.lang === 'ko' ? '인터넷 연결을 확인하세요.' : 'Check your internet connection.'; }
+  });
   $('#sizeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SETTINGS.textScale = +b.dataset.size; saveSettings(); applyTextSize(); $$('#sizeSeg button').forEach(x => x.classList.toggle('active', x === b)); });
   $('#koBox').addEventListener('change', e => { SETTINGS.koInstr = e.target.checked; saveSettings(); });
   $('#goalSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SETTINGS.goal = +b.dataset.goal; saveSettings(); $$('#goalSeg button').forEach(x => x.classList.toggle('active', x === b)); });
@@ -3701,7 +3717,14 @@ if ('serviceWorker' in navigator) {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => { }); });
     }).catch(() => { });
   });
+  // A new version has arrived. On a main screen, switch to it right away;
+  // in the middle of a task or test, wait and say so.
+  let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadSW) toast(SETTINGS.lang === 'ko' ? '새 버전이 준비되었습니다. 앱을 닫았다가 다시 열면 적용됩니다.' : 'An update is ready. Close and reopen the app to use it.');
+    if (!hadSW || reloading) return;
+    const busy = TEST || MOCK || screen === 'sub' || (ACTIVE_PB && ACTIVE_PB.isPlaying());
+    if (!busy) { reloading = true; location.reload(); return; }
+    toast(SETTINGS.lang === 'ko' ? '새 버전이 준비되었습니다. 홈으로 돌아가면 적용됩니다.' : 'An update is ready. It applies when you go back to Home.');
+    window.UPDATE_READY = true;
   });
 }

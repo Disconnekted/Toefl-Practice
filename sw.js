@@ -46,5 +46,8 @@ self.addEventListener('fetch', event => {
   }
   if (url.origin !== self.location.origin) return; // e.g. the Anthropic API: always live
   if (url.pathname.endsWith('.mp3')) { event.respondWith(cacheFirst(req, AUDIO_CACHE)); return; }
+  if (url.searchParams.has('check')) return; // "Check for updates" asks the server directly
   event.respondWith(cacheFirst(req, SHELL_CACHE, { ignoreSearch: true }));
 });
+
+self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
