@@ -295,8 +295,7 @@ function createPlayback(lines, { onProgress, onEnd, onStall } = {}) {
       const idle = (performance.now() - lastMove) / 1000;
       if (idle > 2.5 && !nudged && mode === 'studio') {
         nudged = true;
-        if (studioPlayer.paused && studioPlayer.src) { const pr = studioPlayer.play(); if (pr && pr.catch) pr.catch(() => { }); }
-        else if (studioPlayer.ended) studioPlayer.onended && studioPlayer.onended();
+        if (studioPlayer.paused && !studioPlayer.ended && studioPlayer.src) { const pr = studioPlayer.play(); if (pr && pr.catch) pr.catch(() => { }); }
       }
       if (idle > (mode === 'tts' ? 12 : 6) && !stalled) { stalled = true; onStall && onStall(true); }
     }, 1000);
@@ -346,22 +345,24 @@ function createPlayback(lines, { onProgress, onEnd, onStall } = {}) {
   me.atEnd = () => mode === 'studio' ? pos >= total - 0.05 : (mode === 'tts' && k >= units.length);
   const finish = ok => { playing = false; cancelAnimationFrame(raf); if (mode === 'studio') pos = total; else if (ok !== false) k = units.length; tick(); onEnd && onEnd(ok); };
   // --- studio playback from timeline position t (media seconds)
-  const startStudio = t => {
+  // `at` names the line to start when moving on to the next line, so rounding
+  // in the timeline can't put us back in the pause before it.
+  const startStudio = (t, at) => {
     stopSpeech(); token = playToken; clearTimeout(gapTimer);
     pos = Math.max(0, Math.min(total, t));
-    let i = offs.findIndex((o, j) => pos < o + durs[j] + (j < durs.length - 1 ? TURN_GAP : 0));
-    if (i < 0) return finish(true);
+    let i = at != null ? at : offs.findIndex((o, j) => pos < o + durs[j] + (j < durs.length - 1 ? TURN_GAP : 0) - 1e-6);
+    if (i < 0 || i >= offs.length) return finish(true);
     line = i;
     const local = pos - offs[i];
     if (local >= durs[i]) { // inside the gap after this line
-      gapTimer = setTimeout(() => { if (token === playToken && playing) startStudio(offs[i + 1]); }, (offs[i + 1] - pos) * 1000 / rate());
+      gapTimer = setTimeout(() => { if (token === playToken && playing) startStudio(offs[i + 1], i + 1); }, Math.max(0, offs[i + 1] - pos) * 1000 / rate());
       loop(); return;
     }
     studioPlayer.onended = () => {
       if (token !== playToken || !playing) return;
       pos = offs[i] + durs[i];
       if (i + 1 >= offs.length) return finish(true);
-      gapTimer = setTimeout(() => { if (token === playToken && playing) startStudio(offs[i + 1]); }, TURN_GAP * 1000 / rate());
+      gapTimer = setTimeout(() => { if (token === playToken && playing) startStudio(offs[i + 1], i + 1); }, TURN_GAP * 1000 / rate());
     };
     studioPlayer.onerror = () => { if (token === playToken) finish(true); };
     studioPlayer.ontimeupdate = null;
